@@ -1,0 +1,34 @@
+name: Quick check.
+
+on:
+  push:
+    branches:
+      - quick-check
+
+concurrency:
+  group: quick-check
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  check:
+    name: Changed sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Free up some disk space.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Compile the changed sources.
+        run: python3 .github/custom/run.py 170 bash .github/custom/check.sh
