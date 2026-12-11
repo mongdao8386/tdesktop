@@ -1,0 +1,41 @@
+name: Custom Windows build.
+
+on:
+  push:
+    branches:
+      - video-wallpaper
+  workflow_dispatch:
+
+concurrency:
+  group: custom-windows
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+
+  libraries-1:
+    name: Libraries, part 1
+    uses: ./.github/workflows/custom-step.yml
+
+  libraries-2:
+    name: Libraries, part 2
+    needs: libraries-1
+    if: needs.libraries-1.outputs.ready == 'false'
+    uses: ./.github/workflows/custom-step.yml
+
+  libraries-3:
+    name: Libraries, part 3
+    needs: libraries-2
+    if: needs.libraries-2.outputs.ready == 'false'
+    uses: ./.github/workflows/custom-step.yml
+
+  telegram:
+    name: Telegram
+    needs: [libraries-1, libraries-2, libraries-3]
+    if: ${{ !cancelled() && (needs.libraries-1.outputs.ready == 'true' || needs.libraries-2.outputs.ready == 'true' || needs.libraries-3.outputs.ready == 'true') }}
+    uses: ./.github/workflows/custom-step.yml
+    with:
+      build: true
+    secrets: inherit

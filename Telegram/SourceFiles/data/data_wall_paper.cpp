@@ -202,10 +202,15 @@ QString WallPaper::emojiId() const {
 	return _emojiId;
 }
 
+QString WallPaper::videoPath() const {
+	return _videoPath;
+}
+
 bool WallPaper::equals(const WallPaper &paper) const {
 	return (_flags == paper._flags)
 		&& (_slug == paper._slug)
 		&& (_emojiId == paper._emojiId)
+		&& (_videoPath == paper._videoPath)
 		&& (_backgroundColors == paper._backgroundColors)
 		&& (_rotation == paper._rotation)
 		&& (_intensity == paper._intensity)
@@ -420,6 +425,12 @@ WallPaper WallPaper::withBlurred(bool blurred) const {
 	return result;
 }
 
+WallPaper WallPaper::withVideoPath(const QString &path) const {
+	auto result = *this;
+	result._videoPath = path;
+	return result;
+}
+
 WallPaper WallPaper::withPatternIntensity(int intensity) const {
 	auto result = *this;
 	result._intensity = intensity;
@@ -532,7 +543,8 @@ QByteArray WallPaper::serialize() const {
 		+ (_backgroundColors.size() * sizeof(quint32)) // _backgroundColors
 		+ sizeof(qint32) // _intensity
 		+ sizeof(qint32) // _rotation
-		+ sizeof(quint64); // ownerId
+		+ sizeof(quint64) // ownerId
+		+ Serialize::stringSize(_videoPath);
 
 	auto result = QByteArray();
 	result.reserve(size);
@@ -555,6 +567,9 @@ QByteArray WallPaper::serialize() const {
 			<< qint32(_intensity)
 			<< qint32(_rotation)
 			<< quint64(_ownerId.bare);
+		if (!_videoPath.isEmpty()) {
+			stream << _videoPath;
+		}
 	}
 	return result;
 }
@@ -584,6 +599,7 @@ std::optional<WallPaper> WallPaper::FromSerialized(
 	auto backgroundColors = std::vector<QColor>();
 	auto intensity = qint32();
 	auto rotation = qint32();
+	auto videoPath = QString();
 	if (versionTag == kVersionTag) {
 		auto bareOwnerId = quint64();
 		auto backgroundColorsCount = qint32();
@@ -610,6 +626,9 @@ std::optional<WallPaper> WallPaper::FromSerialized(
 			>> intensity
 			>> rotation
 			>> bareOwnerId;
+		if (!stream.atEnd()) {
+			stream >> videoPath;
+		}
 		ownerId = UserId(BareId(bareOwnerId));
 	} else {
 		auto settings = qint32();
@@ -649,6 +668,7 @@ std::optional<WallPaper> WallPaper::FromSerialized(
 	result._backgroundColors = std::move(backgroundColors);
 	result._intensity = intensity;
 	result._rotation = rotation;
+	result._videoPath = videoPath;
 	return result;
 }
 

@@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
 #include "window/themes/window_theme_editor_box.h"
+#include "window/themes/window_theme_video.h"
 #include "window/themes/window_themes_cloud_list.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_adaptive.h"
@@ -675,6 +676,8 @@ void ChooseFromFile(
 		not_null<QWidget*> parent) {
 	auto filters = QStringList(
 		u"Theme files (*.tdesktop-theme *.tdesktop-palette *"_q
+		+ Window::Theme::VideoWallPaperExtensions().join(u" *"_q)
+		+ u" *"_q
 		+ Ui::ImageExtensions().join(u" *"_q)
 		+ u")"_q);
 	filters.push_back(FileDialog::AllFilesFilter());
@@ -692,6 +695,9 @@ void ChooseFromFile(
 			if (hasExtension(qstr(".tdesktop-theme"))
 				|| hasExtension(qstr(".tdesktop-palette"))) {
 				Window::Theme::Apply(filePath);
+				return;
+			} else if (Window::Theme::IsVideoWallPaperFile(filePath)) {
+				Window::Theme::PreviewVideoWallPaper(controller, filePath);
 				return;
 			}
 		}

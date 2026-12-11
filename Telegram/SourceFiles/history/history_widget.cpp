@@ -12046,35 +12046,6 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 				drawField(p, clip);
 			}
 		}
-	} else {
-		const auto w = 0
-			+ st::msgServiceFont->width(tr::lng_willbe_history(tr::now))
-			+ st::msgPadding.left()
-			+ st::msgPadding.right();
-		const auto h = st::msgServiceFont->height
-			+ st::msgServicePadding.top()
-			+ st::msgServicePadding.bottom();
-		const auto tr = QRect(
-			(width() - w) / 2,
-			st::msgServiceMargin.top() + (height()
-				- fieldHeight()
-				- 2 * st::historySendPadding
-				- h
-				- st::msgServiceMargin.top()
-				- st::msgServiceMargin.bottom()) / 2,
-			w,
-			h);
-		const auto st = controller()->chatStyle();
-		HistoryView::ServiceMessagePainter::PaintBubble(p, st, tr);
-
-		p.setPen(st->msgServiceFg());
-		p.setFont(st::msgServiceFont->f);
-		Ui::DrawTextLeft(
-			p,
-			tr.left() + st::msgPadding.left(),
-			tr.top() + st::msgServicePadding.top(),
-			width(),
-			tr::lng_willbe_history(tr::now));
 	}
 }
 

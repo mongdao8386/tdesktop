@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
+#include "window/themes/window_theme_video.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_boxes.h"
@@ -225,7 +226,9 @@ void BackgroundBox::prepare() {
 void BackgroundBox::chooseFromFile() {
 	const auto filterStart = _forPeer
 		? u"Image files (*"_q
-		: u"Theme files (*.tdesktop-theme *.tdesktop-palette *"_q;
+		: (u"Theme files (*.tdesktop-theme *.tdesktop-palette *"_q
+			+ Window::Theme::VideoWallPaperExtensions().join(u" *"_q)
+			+ u" *"_q);
 	auto filters = QStringList(
 		filterStart
 		+ Ui::ImageExtensions().join(u" *"_q)
@@ -244,6 +247,9 @@ void BackgroundBox::chooseFromFile() {
 			if (hasExtension(qstr(".tdesktop-theme"))
 				|| hasExtension(qstr(".tdesktop-palette"))) {
 				Window::Theme::Apply(filePath);
+				return;
+			} else if (Window::Theme::IsVideoWallPaperFile(filePath)) {
+				Window::Theme::PreviewVideoWallPaper(_controller, filePath);
 				return;
 			}
 		}

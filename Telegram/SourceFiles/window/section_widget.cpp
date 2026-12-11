@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_custom_emoji.h"
 #include "ui/toast/toast.h"
 #include "ui/painter.h"
+#include "ui/power_saving.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
 #include "window/section_memento.h"
@@ -363,6 +364,13 @@ void SectionWidget::PaintBackground(
 		}
 	}
 
+	if (const auto video = theme->backgroundVideo()) {
+		if (controller->widget()->isActive()
+			&& !PowerSaving::On(PowerSaving::kChatBackground)) {
+			video->keepPlaying();
+		}
+	}
+
 	PaintBackground(
 		theme,
 		widget,
@@ -395,6 +403,12 @@ void SectionWidget::PaintBackground(
 		QRect clip,
 		bool paused) {
 	const auto &background = theme->background();
+	if (const auto video = theme->backgroundVideo()) {
+		if (!PowerSaving::On(PowerSaving::kChatBackground)
+			&& video->paint(p, fill, background.tile)) {
+			return;
+		}
+	}
 	if (background.colorForFill) {
 		p.fillRect(clip, *background.colorForFill);
 		return;

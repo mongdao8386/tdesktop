@@ -25,6 +25,10 @@ namespace Window {
 class SessionController;
 } // namespace Window
 
+namespace Window::Theme {
+class VideoBackground;
+} // namespace Window::Theme
+
 namespace Ui {
 class Checkbox;
 class ChatStyle;
@@ -72,6 +76,7 @@ private:
 	void applyForPeer();
 	void applyForPeer(bool both);
 	void applyForEveryone();
+	void applyVideo();
 	void uploadForPeer(bool both);
 	void setExistingForPeer(const Data::WallPaper &paper, bool both);
 	void share();
@@ -117,6 +122,8 @@ private:
 	QString _paperEmojiId;
 	Data::WallPaper _paper;
 	std::shared_ptr<Data::DocumentMedia> _media;
+	std::unique_ptr<Window::Theme::VideoBackground> _video;
+	bool _videoImporting = false;
 	QImage _full;
 	QPixmap _generated, _scaled, _blurred, _fadeOutThumbnail;
 	Ui::Animations::Simple _fadeIn;

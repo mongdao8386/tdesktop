@@ -2932,6 +2932,8 @@ PRIVATE
     window/themes/window_theme_editor_box.h
     window/themes/window_theme_preview.cpp
     window/themes/window_theme_preview.h
+    window/themes/window_theme_video.cpp
+    window/themes/window_theme_video.h
     window/themes/window_theme_warning.cpp
     window/themes/window_theme_warning.h
     window/themes/window_themes_chat.cpp

@@ -29,6 +29,7 @@ class Controller;
 namespace Ui {
 struct ChatThemeBackground;
 class ChatTheme;
+class ChatThemeVideo;
 } // namespace Ui
 
 namespace Webview {
@@ -43,6 +44,7 @@ inline constexpr auto kThemeSchemeSizeLimit = 1024 * 1024;
 inline constexpr auto kThemeBackgroundSizeLimit = 4 * 1024 * 1024;
 
 struct ParsedTheme;
+class VideoBackground;
 enum class EmbeddedType;
 
 [[nodiscard]] bool IsEmbeddedTheme(const QString &path);
@@ -209,6 +211,7 @@ public:
 	}
 	[[nodiscard]] std::optional<QColor> colorForFill() const;
 	[[nodiscard]] QImage gradientForFill() const;
+	[[nodiscard]] std::shared_ptr<Ui::ChatThemeVideo> video();
 	[[nodiscard]] QImage createCurrentImage() const;
 	[[nodiscard]] bool tile() const;
 	[[nodiscard]] bool tileDay() const;
@@ -275,6 +278,8 @@ private:
 	QImage _original;
 	QImage _prepared;
 	QImage _preparedForTiled;
+	std::weak_ptr<VideoBackground> _video;
+	QString _videoPath;
 	bool _nightMode = false;
 	bool _tileDayValue = false;
 	bool _tileNightValue = true;

@@ -46,6 +46,7 @@ public:
 
 	[[nodiscard]] WallPaperId id() const;
 	[[nodiscard]] QString emojiId() const;
+	[[nodiscard]] QString videoPath() const;
 	[[nodiscard]] bool isNull() const;
 	[[nodiscard]] QString key() const;
 	[[nodiscard]] const std::vector<QColor> backgroundColors() const;
@@ -74,6 +75,7 @@ public:
 	[[nodiscard]] WallPaper withUrlParams(
 		const QMap<QString, QString> &params) const;
 	[[nodiscard]] WallPaper withBlurred(bool blurred) const;
+	[[nodiscard]] WallPaper withVideoPath(const QString &path) const;
 	[[nodiscard]] WallPaper withPatternIntensity(int intensity) const;
 	[[nodiscard]] WallPaper withBackgroundColors(
 		std::vector<QColor> colors) const;
@@ -115,6 +117,7 @@ private:
 	WallPaperFlags _flags;
 	QString _slug;
 	QString _emojiId;
+	QString _videoPath;
 
 	std::vector<QColor> _backgroundColors;
 	int _rotation = 0;

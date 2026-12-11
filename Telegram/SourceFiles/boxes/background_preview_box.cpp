@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
+#include "window/themes/window_theme_video.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_session_controller.h"
 
@@ -224,6 +225,13 @@ BackgroundPreviewBox::BackgroundPreviewBox(
 	&& !_paper.isPattern()) {
 	if (_media) {
 		_media->thumbnailWanted(_paper.fileOrigin());
+	}
+	if (const auto path = Window::Theme::VideoWallPaperPath(_paper)
+		; !path.isEmpty() && !_forPeer) {
+		_video = std::make_unique<Window::Theme::VideoBackground>(path);
+		_video->repaints() | rpl::on_next([=] {
+			update();
+		}, lifetime());
 	}
 	generateBackground();
 	_controller->session().downloaderTaskFinished(
@@ -824,7 +832,37 @@ void BackgroundPreviewBox::applyForPeer(bool both) {
 	}
 }
 
+void BackgroundPreviewBox::applyVideo() {
+	if (_videoImporting) {
+		return;
+	}
+	_videoImporting = true;
+	const auto path = Window::Theme::VideoWallPaperPath(_paper);
+	const auto night = Window::Theme::IsNightMode();
+	const auto weak = base::make_weak(this);
+	crl::async([=] {
+		const auto name = Window::Theme::ImportVideoWallPaper(path, night);
+		crl::on_main([=] {
+			if (const auto strong = weak.get()) {
+				strong->_videoImporting = false;
+				if (name.isEmpty()) {
+					strong->showToast(
+						tr::lng_edit_media_invalid_file(tr::now));
+					return;
+				}
+				strong->_controller->content()->setChatBackground(
+					strong->_paper.withVideoPath(name));
+				strong->closeBox();
+			}
+		});
+	});
+}
+
 void BackgroundPreviewBox::applyForEveryone() {
+	if (_video) {
+		applyVideo();
+		return;
+	}
 	const auto install = (_paper.id() != Window::Theme::Background()->id())
 		&& Data::IsCloudWallPaper(_paper);
 	_controller->content()->setChatBackground(_paper, std::move(_full));
@@ -890,6 +928,15 @@ void BackgroundPreviewBox::paintEvent(QPaintEvent *e) {
 
 void BackgroundPreviewBox::paintImage(QPainter &p) {
 	Expects(!_scaled.isNull());
+
+	if (_video) {
+		checkBlurAnimationStart();
+		_video->setBlurred(_paper.isBlurred());
+		_video->keepPlaying();
+		if (_video->paint(p, size(), false)) {
+			return;
+		}
+	}
 
 	const auto factor = style::DevicePixelRatio();
 	const auto size = st::boxWideWidth;

@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "webview/webview_common.h"
 #include "window/themes/window_theme_editor.h"
 #include "window/themes/window_theme_preview.h"
+#include "window/themes/window_theme_video.h"
 #include "window/themes/window_themes_chat.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_controller.h"
@@ -566,6 +567,7 @@ void ChatBackground::initialRead() {
 	if (_localStoredTileNightValue) {
 		_tileNightValue = *_localStoredTileNightValue;
 	}
+	RemoveUnusedVideoWallPapers(_paper, nightMode());
 }
 
 void ChatBackground::start() {
@@ -681,6 +683,7 @@ void ChatBackground::checkUploadWallPaper() {
 		_session->api().request(id).cancel();
 	}
 	if (!Data::IsCustomWallPaper(_paper)
+		|| !_paper.videoPath().isEmpty()
 		|| _original.isNull()
 		|| _editingTheme.has_value()) {
 		return;
@@ -941,6 +944,21 @@ std::optional<QColor> ChatBackground::colorForFill() const {
 
 QImage ChatBackground::gradientForFill() const {
 	return _gradient;
+}
+
+std::shared_ptr<Ui::ChatThemeVideo> ChatBackground::video() {
+	const auto path = VideoWallPaperPath(_paper);
+	if (path.isEmpty()) {
+		return nullptr;
+	}
+	auto result = _video.lock();
+	if (!result || _videoPath != path) {
+		result = std::make_shared<VideoBackground>(path);
+		_video = result;
+		_videoPath = path;
+	}
+	result->setBlurred(_paper.isBlurred());
+	return result;
 }
 
 QImage ChatBackground::createCurrentImage() const {

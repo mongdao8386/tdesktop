@@ -1,0 +1,184 @@
+name: Custom step.
+
+on:
+  workflow_call:
+    inputs:
+      build:
+        description: Build Telegram instead of preparing the libraries.
+        type: boolean
+        default: false
+    secrets:
+      TDESKTOP_API_ID:
+        required: false
+      TDESKTOP_API_HASH:
+        required: false
+    outputs:
+      ready:
+        description: Whether all of the libraries are prepared.
+        value: ${{ jobs.run.outputs.ready }}
+
+permissions:
+  contents: read
+
+jobs:
+
+  run:
+    name: ${{ inputs.build && 'Telegram' || 'Libraries' }}
+    runs-on: windows-latest
+    timeout-minutes: 355
+
+    outputs:
+      ready: ${{ steps.lookup.outputs.cache-hit == 'true' && 'true' || steps.prepare.outputs.ready }}
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      MSBUILDDISABLENODEREUSE: "1"
+      SKIP_DUMPSYMS: "1"
+      CARGO_INCREMENTAL: "0"
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+          path: ${{ env.TBUILD }}\tdesktop
+
+      - name: First set up.
+        shell: bash
+        run: |
+          cd "$TBUILD/tdesktop"
+          SDK="$(grep "SDK version" docs/building-win.md | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+          KEY="$({ cat Telegram/build/prepare/*.py Telegram/build/qt_version.py cmake/external/angle/qt.cmake; echo "$SDK"; } | sha256sum | cut -c1-24)"
+          echo "CACHE_KEY=custom-libs-$KEY" >> $GITHUB_ENV
+          echo "PART=$(date +%s)" >> $GITHUB_ENV
+
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+
+          git config --global user.email "you@example.com"
+          git config --global user.name "Sample"
+
+      - name: Look for the prepared libraries.
+        id: lookup
+        if: ${{ !inputs.build }}
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-complete
+          lookup-only: true
+
+      - name: Clean up preinstalled software.
+        if: steps.lookup.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          # The _Instances registry is how vswhere finds Visual Studio.
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        if: steps.lookup.outputs.cache-hit != 'true'
+        name: Native Tools Command Prompt.
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: 14.44
+
+      - name: NuGet sources.
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: Restore the libraries.
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-complete
+          restore-keys: ${{ env.CACHE_KEY }}-
+          fail-on-cache-miss: ${{ inputs.build }}
+
+      # The job may take six hours at most, so a longer build goes on in the next one.
+      - name: Libraries.
+        id: prepare
+        if: ${{ !inputs.build && steps.lookup.outputs.cache-hit != 'true' }}
+        run: |
+          python %TBUILD%\tdesktop\.github\custom\run.py 285 %TBUILD%\tdesktop\Telegram\build\prepare\win.bat silent
+          if %errorlevel% equ 75 echo ready=false>>%GITHUB_OUTPUT%
+          if %errorlevel% equ 75 exit /b 0
+          if %errorlevel% neq 0 exit /b %errorlevel%
+          echo ready=true>>%GITHUB_OUTPUT%
+
+      - name: Free up some disk space.
+        if: ${{ !cancelled() && !inputs.build && steps.prepare.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          df -h /c || true
+          for name in msbuild cl link lib ninja cmake jom nmake rustc cargo mspdbsrv; do
+            taskkill //F //IM $name.exe > /dev/null 2>&1 || true
+          done
+          bash "$TBUILD/tdesktop/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o -path './tinyasr/*' -o -path './tinylid/*' || true
+          du -sh "$LibrariesPath" "$TBUILD/ThirdParty" || true
+
+      - name: Save the prepared libraries.
+        if: steps.prepare.outputs.ready == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-complete
+
+      - name: Save the progress.
+        if: ${{ !cancelled() && !inputs.build && steps.prepare.outcome != 'skipped' && steps.prepare.outputs.ready != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-part-${{ env.PART }}
+
+      - name: Telegram Desktop build.
+        if: inputs.build
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          python %TBUILD%\tdesktop\.github\custom\run.py 320 python %TBUILD%\tdesktop\.github\custom\build.py
+
+      - name: Move artifact.
+        if: inputs.build
+        run: |
+          mkdir artifact
+          move %TBUILD%\tdesktop\out\Release\Telegram.exe artifact\
+
+      - name: Upload artifact.
+        if: inputs.build
+        uses: actions/upload-artifact@v7
+        with:
+          name: Telegram
+          path: artifact\
+          retention-days: 1

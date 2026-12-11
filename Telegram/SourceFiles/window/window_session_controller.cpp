@@ -1817,6 +1817,12 @@ SessionController::SessionController(
 			}
 		}
 	}, _lifetime);
+	gifPauseLevelChanged() | rpl::on_next([=] {
+		const auto video = _defaultChatTheme->backgroundVideo();
+		if (video && widget()->isActive()) {
+			video->keepPlaying();
+		}
+	}, _lifetime);
 	if (_isPrimary) {
 		crl::on_main(base::make_weak(this), [=] {
 			Theme::CheckChatThemeWallPaper(this);
@@ -4005,6 +4011,7 @@ void SessionController::pushDefaultChatBackground() {
 		.isPattern = paper.isPattern(),
 		.tile = background->tile(),
 	});
+	_defaultChatTheme->setBackgroundVideo(background->video());
 	const auto &cloud = background->themeObject().cloud;
 	auto bubbles = Ui::ChatThemeBubblesData();
 	if (!cloud.emoticon.isEmpty()) {

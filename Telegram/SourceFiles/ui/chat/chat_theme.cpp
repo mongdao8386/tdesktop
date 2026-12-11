@@ -616,6 +616,21 @@ void ChatTheme::updateBackgroundImageFrom(ChatThemeBackground &&background) {
 	}
 }
 
+void ChatTheme::setBackgroundVideo(std::shared_ptr<ChatThemeVideo> video) {
+	if (_backgroundVideo == video) {
+		return;
+	}
+	_backgroundVideoLifetime.destroy();
+	_backgroundVideo = std::move(video);
+	if (_backgroundVideo) {
+		_backgroundVideo->repaints(
+		) | rpl::start_to_stream(
+			_repaintBackgroundRequests,
+			_backgroundVideoLifetime);
+	}
+	_repaintBackgroundRequests.fire({});
+}
+
 ChatThemeKey ChatTheme::key() const {
 	return _key;
 }

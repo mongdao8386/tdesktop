@@ -151,6 +151,16 @@ struct ChatThemeDescriptor {
 	bool basedOnDark = false;
 };
 
+class ChatThemeVideo {
+public:
+	virtual ~ChatThemeVideo() = default;
+
+	virtual void keepPlaying() = 0;
+	[[nodiscard]] virtual bool paint(QPainter &p, QSize fill, bool tile) = 0;
+	[[nodiscard]] virtual rpl::producer<> repaints() const = 0;
+
+};
+
 class ChatTheme final : public base::has_weak_ptr {
 public:
 	ChatTheme();
@@ -169,6 +179,11 @@ public:
 	void updateBackgroundImageFrom(ChatThemeBackground &&background);
 	[[nodiscard]] const ChatThemeBackground &background() const {
 		return _mutableBackground;
+	}
+
+	void setBackgroundVideo(std::shared_ptr<ChatThemeVideo> video);
+	[[nodiscard]] ChatThemeVideo *backgroundVideo() const {
+		return _backgroundVideo.get();
 	}
 
 	void setBubblesBackground(QImage image);
@@ -221,6 +236,8 @@ private:
 	ChatThemeBackground _mutableBackground;
 	std::optional<QColor> _backgroundAverage;
 	BackgroundState _backgroundState;
+	std::shared_ptr<ChatThemeVideo> _backgroundVideo;
+	rpl::lifetime _backgroundVideoLifetime;
 	Animations::Simple _backgroundFade;
 	CacheBackgroundRequest _backgroundCachingRequest;
 	CacheBackgroundRequest _nextCachingRequest;
