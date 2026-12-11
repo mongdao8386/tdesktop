@@ -41,6 +41,19 @@ jobs:
         shell: cmd
 
     steps:
+      # The secrets are read when the run is queued, so they must be there before that.
+      - name: Check the API credentials.
+        if: inputs.build
+        shell: bash
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          API_ID="$(tr -d '[:space:]' <<< "$API_ID")"
+          API_HASH="$(tr -d '[:space:]' <<< "$API_HASH")"
+          [[ "$API_ID" =~ ^[0-9]+$ ]] || { echo "::error::TDESKTOP_API_ID is missing or is not a number."; exit 1; }
+          [[ "$API_HASH" =~ ^[0-9a-fA-F]{32}$ ]] || { echo "::error::TDESKTOP_API_HASH is missing or is not 32 hex digits."; exit 1; }
+
       - name: Prepare directories.
         run: |
           mkdir %userprofile%\TBuild\Libraries
@@ -182,3 +195,25 @@ jobs:
           name: Telegram
           path: artifact\
           retention-days: 1
+
+      # Lets the next build compile only what has changed. The caches of a public
+      # repository are not private and the build contains the API hash, so encrypt it.
+      - name: Pack the build.
+        id: pack
+        if: inputs.build
+        continue-on-error: true
+        shell: bash
+        env:
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          cd "$TBUILD/tdesktop"
+          tar --format=posix -cf - out | zstd -T0 -3 | openssl enc -aes-256-ctr -pbkdf2 -pass env:API_HASH -out "$TBUILD/build.bin"
+          ls -l "$TBUILD/build.bin"
+
+      - name: Save the build.
+        if: ${{ inputs.build && steps.pack.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\build.bin
+          key: custom-build-${{ github.sha }}

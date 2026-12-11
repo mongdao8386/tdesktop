@@ -13,11 +13,10 @@ def run(arguments, cwd):
 
 apiId = os.environ.get('API_ID', '').strip()
 apiHash = os.environ.get('API_HASH', '').strip()
-if apiId and apiHash:
-    api = ['-D', 'TDESKTOP_API_ID=' + apiId, '-D', 'TDESKTOP_API_HASH=' + apiHash]
-else:
-    print('::warning::No API credentials, building with the test ones: login will not work.')
-    api = ['-D', 'TDESKTOP_API_TEST=ON']
+if not apiId or not apiHash:
+    print('::error::No API credentials, login would not work.')
+    sys.exit(1)
+api = ['-D', 'TDESKTOP_API_ID=' + apiId, '-D', 'TDESKTOP_API_HASH=' + apiHash]
 
 run([
     sys.executable,
